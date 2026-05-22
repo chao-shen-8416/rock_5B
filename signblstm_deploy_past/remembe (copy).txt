@@ -1,0 +1,57 @@
+python3 infer_rknn.py --input_npy data/processed/final_blstm_dataset/test/test_data.npy  --rknn models/signblstm_rk3588.rknn  --dataset_dir data/processed/final_blstm_dataset
+
+用于串口通信。
+pip3 install pyserial
+
+python3 serial_infer_rknn.py --port /dev/ttyACM0 --baud 1500000
+python3 serial_infer_rknn.py --port /dev/ttyACM0 --baud 115200
+
+sudo usermod -a -G dialout $USER
+
+////////////////////////////////////////////////////////////////////////////////////
+[Unit]
+Description=SignBLSTM serial infer (RKNN) + Button toggle start/stop
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=rock
+Group=rock
+SupplementaryGroups=dialout input
+WorkingDirectory=/home/rock/signblstm_deploy
+Environment=PYTHONUNBUFFERED=1
+
+# 等串口枚举出来（开机时最常见）
+ExecStartPre=/bin/sh -c 'until [ -e /dev/ttyACM0 ]; do sleep 1; done'
+
+ExecStart=/usr/bin/python3 -u serial_infer_rknn.py \
+  --port /dev/ttyACM0 --baud 115200 \
+  --interactive 0 --start_mode wait \
+  --button_device auto --button_key_codes 116 --button_grab 1 \
+  --forward_cmd 1 \
+  --serial_exclusive 1 --serial_reconnect 1
+
+StandardOutput=append:/home/rock/signblstm_deploy/logs_tuili.txt
+StandardError=append:/home/rock/signblstm_deploy/logs_tuili.txt
+
+Restart=always
+RestartSec=2
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target
+
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now signblstm-serial.service
+systemctl status signblstm-serial.service --no-pager -l
+
+
+/////////////////////////////////////////////////////////////////////////////////////////
+
+journalctl -u signblstm-serial.service -b --no-pager -n 200
+
+systemctl show -p Result,ExecMainCode,ExecMainStatus,ActiveState,SubState signblstm-serial.service
+
+systemctl cat signblstm-serial.service

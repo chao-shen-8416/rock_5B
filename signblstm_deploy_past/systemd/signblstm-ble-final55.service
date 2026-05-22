@@ -1,0 +1,21 @@
+[Unit]
+Description=SignBLSTM BLE Service final55
+After=bluetooth.service
+Wants=bluetooth.service
+ConditionPathExists=!/boot/disable-signblstm
+
+[Service]
+Type=simple
+WorkingDirectory=/home/rock/signblstm_deploy_past
+Environment=PYTHONUNBUFFERED=1
+Environment=BT_SERVICE_CONFIG=/home/rock/signblstm_deploy_past/bluetooth_service/service_config.json
+ExecStart=/home/rock/signblstm_deploy_past/systemd/start_ble_service_final55.sh
+Restart=always
+RestartSec=5
+StartLimitIntervalSec=0
+TimeoutStartSec=30
+TimeoutStopSec=10
+KillSignal=SIGINT
+
+[Install]
+WantedBy=multi-user.target

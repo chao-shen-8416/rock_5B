@@ -1,0 +1,7 @@
+# Rock5B Linux-side final deploy (RTT owns Bluetooth, Linux owns RKNN inference)
+# Install with: pip3 install -r requirements_rock.txt
+
+numpy
+pyserial
+openai
+# rknn_toolkit_lite2 is provided via wheels/ in this folder (aarch64)

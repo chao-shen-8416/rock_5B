@@ -1,0 +1,46 @@
+{
+  "targets": [
+    {
+      "id": "ART-Pi2-IMU-L",
+      "device_name": "ART-Pi2-IMU-L",
+      "device_address": "C0:4E:51:05:34:33",
+      "scan_timeout_s": 8,
+      "connect_timeout_s": 15,
+      "reconnect_interval_s": 3,
+      "adapter": "hci0",
+      "gatt": {
+        "service_uuid": "A74D0001-B4E7-4C5F-9D2A-F163E80ACB00",
+        "tx_char_uuid": "A74D0004-B4E7-4C5F-9D2A-F163E80ACB00",
+        "rx_char_uuid": "A74D0002-B4E7-4C5F-9D2A-F163E80ACB00",
+        "write_with_response": true
+      }
+    },
+    {
+      "id": "ART-Pi2-IMU-R",
+      "device_name": "ART-Pi2-IMU-R",
+      "device_address": "C0:31:51:05:34:33",
+      "scan_timeout_s": 8,
+      "connect_timeout_s": 15,
+      "reconnect_interval_s": 3,
+      "adapter": "hci1",
+      "gatt": {
+        "service_uuid": "A74D0001-B4E7-4C5F-9D2A-F163E80ACB00",
+        "tx_char_uuid": "A74D0004-B4E7-4C5F-9D2A-F163E80ACB00",
+        "rx_char_uuid": "A74D0002-B4E7-4C5F-9D2A-F163E80ACB00",
+        "write_with_response": true
+      }
+    }
+  ],
+  "encoding": {
+    "codec": "utf-8",
+    "newline": "\n"
+  },
+  "ipc": {
+    "unix_socket_path": "/run/bluetooth_service.sock",
+    "tcp_host": "127.0.0.1",
+    "tcp_port": 8765
+  },
+  "logging": {
+    "level": "INFO"
+  }
+}

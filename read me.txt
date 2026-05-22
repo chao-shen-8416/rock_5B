@@ -1,0 +1,5 @@
+📂 project/
+├─ 📂 data/         # 放你的Excel/CSV原始数据
+├─ 📂 logs/         # 训练日志、loss曲线
+├─ 📂 models/       # 放训练好的模型、权重、ONNX
+└─ 📂 src/          # 所有代码：训练、预处理、推理

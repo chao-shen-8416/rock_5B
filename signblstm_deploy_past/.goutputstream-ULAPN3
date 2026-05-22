@@ -1,0 +1,73 @@
+python3 infer_rknn.py --input_npy data/processed/final_blstm_dataset/test/test_data.npy  --rknn models/signblstm_rk3588.rknn  --dataset_dir data/processed/final_blstm_dataset
+
+用于串口通信。
+pip3 install pyserial
+
+python3 serial_infer_rknn.py --port /dev/ttyACM0 --baud 1500000
+python3 serial_infer_rknn.py --port /dev/ttyACM0 --baud 115200
+
+sudo usermod -a -G dialout $USER
+
+////////////////////////////////////////////////////////////////////////////////////
+cd /home/rock/signblstm_deploy
+2）
+python3 ./serial_infer_rknn.py --help | grep -E 'button_device|start_mode'
+3）安装 evtest（用来确认电源键 code，一次装好以后都能用）：
+sudo apt-get update
+sudo apt-get install -y evtest
+4）用 evtest 看电源键 code（一般是 116）：
+sudo evtest /dev/input/event1
+然后按一下电源键，看到类似 code 116 (KEY_POWER), value 1 就对了。
+按 Ctrl+C 退出 evtest。
+5）如果你按电源键会关机/弹窗，先禁用系统对电源键的默认处理（建议先做）：
+sudo sed -i 's/^#\?HandlePowerKey=.*/HandlePowerKey=ignore/' /etc/systemd/logind.conf
+sudo systemctl restart systemd-logind
+6）前台运行脚本做按键测试（第一次按=发送 data_start；第二次按=发送 data_stop + 推理）：
+python3 ./serial_infer_rknn.py \
+  --port /dev/ttyACM0 --baud 115200 \
+  --interactive 0 \
+  --start_mode wait \
+  --button_device /dev/input/event1 \
+  --button_key_codes 116 \
+  --forward_cmd 1
+你现在就可以按电源键两次验证：
+
+第一次：终端应打印 capture started (button ...)
+第二次：应打印推理结果 predict: ...
+确认这一步 OK，再进入 B。
+
+B. 调试版 systemd（插屏也启动）
+1）写入服务文件（已包含等待串口 + 等待按键 event1；不包含 ExecCondition，所以插屏也会启动）：
+sudo tee /etc/systemd/system/signblstm-serial.service > /dev/null <<'EOF'
+[Unit]
+Description=SignBLSTM serial infer (RKNN) + Button toggle start/stop (DEBUG)
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=rock
+WorkingDirectory=/home/rock/signblstm_deploy
+Environment=PYTHONUNBUFFERED=1
+
+ExecStartPre=/bin/sh -c 'until [ -e /dev/ttyACM0 ]; do sleep 1; done'
+ExecStartPre=/bin/sh -c 'until [ -e /dev/input/event1 ]; do sleep 1; done'
+
+ExecStart=/bin/sh -c 'exec /usr/bin/python3 -u /home/rock/signblstm_deploy/serial_infer_rknn.py --port /dev/ttyACM0 --baud 115200 --interactive 0 --start_mode wait --button_device /dev/input/event1 --button_key_codes 116 --forward_cmd 1 >>/home/rock/signblstm_deploy/logs_tuili.txt 2>&1'
+
+Restart=always
+RestartSec=2
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+2）加载并启动：
+sudo systemctl daemon-reload
+sudo systemctl enable signblstm-serial.service
+sudo systemctl restart signblstm-serial.service
+3）看日志（另开一个终端窗口执行更方便）
+tail -n 200 -f /home/rock/signblstm_deploy/logs_tuili.txt
+然后按电源键两次，看日志里是否出现 start/stop 和推理输出。
+/////////////////////////////////////////////////////////////////////////////////////////

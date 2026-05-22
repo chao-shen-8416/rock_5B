@@ -1,0 +1,77 @@
+BLSTM 数据预处理脚本说明书（极详细版）
+
+面向：只有 C 基础、对 Python/Pandas 不熟悉的读者
+对应代码：src\blstm_data_pipeline.py
+
+【0】程序入口（相当于 main）
+文件最后：
+    if __name__ == "__main__":
+        run_full_pipeline()
+
+含义：直接运行这个 .py 文件才会执行 run_full_pipeline()。
+
+【1】全流程（文字流程图）
+读取 CSV -> 按 sample_id 分组(一次录制=一个样本)
+ -> 第1步：因果滑动平均滤波(降噪)
+ -> 第2步：动作端点检测(裁有效动作片段)
+ -> 第3步：统一长度(固定40帧)
+ -> 第4步：归一化 + 划分训练/测试
+ -> 保存 .npy/.json
+
+【2】参数区你需要知道什么
+- RAW_CSV_PATH：原始CSV路径
+- OUTPUT_ROOT_DIR：输出根目录
+- SAMPLE_ID_COL：样本ID列名
+- LABEL_COL：标签列名
+- FEATURE_COLS：特征列名(你这套是69维)
+
+第1步：平滑
+- ENABLE_SMOOTH：是否开启
+- SMOOTH_WINDOW：窗口大小(建议3~7)
+
+第2步：端点检测
+- ENABLE_ENDPOINT_DETECT：是否开启
+- MIN_VALID_FRAMES：有效动作最少帧数
+- HIGH/LOW_THRESHOLD_COEF：阈值系数
+
+第3步：统一长度
+- SEQ_LEN=40
+- ADJUST_MODE：interp(插值) 或 trunc_pad(截断/重复末帧填充)
+
+第4步：归一化/划分
+- ENABLE_NORMALIZE：是否z-score
+- TRAIN_TEST_SPLIT_RATIO：训练集比例
+
+【3】第1步：因果滑动平均滤波做了什么
+对每个时间点t，用“当前帧+过去若干帧”的平均值替换当前帧。
+窗口=5时：第t帧用[t, t-1, t-2, t-3, t-4]平均。
+开头不够5帧时，就用已有的帧数平均。
+
+【4】第2步：动作端点检测做了什么
+先算每帧的动作强度(用相邻帧差分的模长)。
+再用阈值找出动作明显的一段，向前/向后扩展到低阈值以下，得到起止点。
+
+【5】第3步：统一长度做了什么
+把每个样本都变成40帧。
+- interp：用线性插值把序列“拉伸/压缩”到40帧
+- trunc_pad：多了截断，少了就重复最后一帧补齐
+
+【6】第4步：归一化 + 划分
+- 先把样本切成训练/测试(默认8:2)
+- 在训练集上算每个特征的均值mean和标准差std
+- 用(x-mean)/std归一化训练集和测试集
+
+【7】怎么运行
+在项目根目录运行：
+    python src\blstm_data_pipeline.py
+
+需要依赖：
+    pip install numpy pandas tqdm scipy scikit-learn
+
+【8】输出文件在哪里
+data\processed\final_blstm_dataset\
+- train_data.npy / train_labels.npy
+- test_data.npy / test_labels.npy
+- normalize_mean.npy / normalize_std.npy
+- class2label.json / label2class.json
+- sample_process_info.json

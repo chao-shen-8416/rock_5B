@@ -1,0 +1,23 @@
+sudo sed -i 's/^#\?HandlePowerKey=.*/HandlePowerKey=ignore/' /etc/systemd/logind.conf
+
+sudo sed -i 's/^#\?HandlePowerKeyLongPress=.*/HandlePowerKeyLongPress=ignore/' /etc/systemd/logind.conf
+
+sudo systemctl restart systemd-logind
+
+执行完后立刻验证配置是否生效：
+grep -E 'HandlePowerKey|HandlePowerKeyLongPress' /etc/systemd/logind.conf
+
+期望看到：
+
+HandlePowerKey=ignore
+HandlePowerKeyLongPress=ignore
+
+然后再重启你的推理服务（让它在“新 logind 行为”下运行）
+sudo systemctl daemon-reload
+sudo systemctl restart signblstm-serial.service
+
+按键测试 + 看日志是否追加
+按一次按键（应出现 capture started）
+再按一次按键（应推理或至少出现我加的 Segment skipped...）
+看最后 40 行：
+tail -n 40 /home/rock/signblstm_deploy/logs_tuili.txt

@@ -1,0 +1,49 @@
+python3 infer_rknn.py --input_npy data/processed/final_blstm_dataset/test/test_data.npy  --rknn models/signblstm_rk3588.rknn  --dataset_dir data/processed/final_blstm_dataset
+
+用于串口通信。
+pip3 install pyserial
+
+python3 serial_infer_rknn.py --port /dev/ttyACM0 --baud 1500000
+python3 serial_infer_rknn.py --port /dev/ttyACM0 --baud 115200
+
+
+
+1）确保 rock 用户有串口权限（很常见）
+sudo usermod -aG dialout rock
+sudo reboot
+
+2）创建 systemd 服务文件
+sudo tee /etc/systemd/system/signblstm-serial.service > /dev/null <<'EOF'
+[Unit]
+Description=SignBLSTM serial infer (RKNN)
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=rock
+WorkingDirectory=/home/rock/signblstm_deploy
+
+ExecCondition=/bin/sh -c 'for f in /sys/class/drm/*HDMI*/status /sys/class/drm/*DP*/status; do [ -e "$f" ] || continue; grep -qs "^connected$" "$f" && exit 1; done; exit 0'
+
+ExecStartPre=/bin/sh -c 'until [ -e /dev/ttyACM0 ]; do sleep 1; done'
+
+ExecStart=/usr/bin/python3 serial_infer_rknn.py --port /dev/ttyACM0 --baud 115200
+
+Restart=always
+RestartSec=2
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+3）加载配置、设置开机自启、立即启动验证
+sudo systemctl daemon-reload
+sudo systemctl enable signblstm-serial.service
+sudo systemctl start signblstm-serial.service
+
+4）查看是否运行/为何没运行
+systemctl status signblstm-serial.service
+journalctl -u signblstm-serial.service -f
+

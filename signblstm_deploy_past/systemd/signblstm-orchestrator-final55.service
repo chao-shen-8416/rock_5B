@@ -1,0 +1,20 @@
+[Unit]
+Description=SignBLSTM RTT BLE Orchestrator final55
+After=signblstm-ble-final55.service network-online.target
+Wants=signblstm-ble-final55.service
+ConditionPathExists=!/boot/disable-signblstm
+
+[Service]
+Type=simple
+WorkingDirectory=/home/rock/signblstm_deploy_past
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/rock/signblstm_deploy_past/systemd/start_orchestrator_final55.sh
+Restart=always
+RestartSec=5
+StartLimitIntervalSec=0
+TimeoutStartSec=45
+TimeoutStopSec=10
+KillSignal=SIGINT
+
+[Install]
+WantedBy=multi-user.target

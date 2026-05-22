@@ -1,0 +1,20 @@
+[Unit]
+Description=BLE Bluetooth Service (Rock board)
+After=bluetooth.service network.target
+Wants=bluetooth.service
+
+[Service]
+Type=simple
+# Change to your actual project path on the board
+# NOTE: We start via "-m bluetooth_service.service_main" because service_main.py uses
+#       package-relative imports (e.g. from .bt_api import ...).
+WorkingDirectory=/opt/project/src
+ExecStart=/usr/bin/python3 -m bluetooth_service.service_main
+Restart=always
+RestartSec=2
+Environment=PYTHONUNBUFFERED=1
+# Optional: override config path
+# Environment=BT_SERVICE_CONFIG=/opt/project/src/bluetooth_service/service_config.json
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,139 @@
+【任务】继续完成 ART-Pi2 双手手语翻译系统的 ROCK 端 BLE consumer 联调与验收
+
+【项目目录】
+C:\Users\ideapad15s\Downloads\bluetooth_service
+
+【规格依据】
+C:\Users\ideapad15s\Desktop\art_pi2_wifi_project\openspec\changes\add-rock-ble-consumer-contract
+
+请先阅读：
+1. proposal.md
+2. tasks.md
+3. specs/rock-ble-consumer-contract/spec.md
+4. bluetooth_service/service_main.py
+5. bluetooth_service/service_config.json
+
+【当前状态】
+ART-Pi2 左右手固件 BLE payload 契约已经定稿。
+ROCK 端 service_main.py 已初步实现：
+- parse_frame()
+- BleFrame / PairedSample
+- FrameBuffer
+- PairAligner
+- frame_seq 对齐
+- timestamp fallback
+- 线性插值
+- fetch_pair IPC 命令
+
+请你在 ROCK 设备上进行真机联调和必要修复。
+
+【BLE GATT UUID】
+左右手使用同一组 UUID：
+
+Service:
+A74D0001-B4E7-4C5F-9D2A-F163E80ACB00
+
+IMU Notify Characteristic:
+A74D0002-B4E7-4C5F-9D2A-F163E80ACB00
+
+Channel Characteristic:
+A74D0003-B4E7-4C5F-9D2A-F163E80ACB00
+
+Text Characteristic:
+A74D0004-B4E7-4C5F-9D2A-F163E80ACB00
+
+注意：不要使用 A7IM 写法。A7IM 是历史助记错误，真实标准 UUID 是 A74D。
+
+【BLE Payload 格式】
+每帧为 UTF-8 CSV 文本：
+
+[DATA]<timestamp_ms>,<hand_type>,<frame_seq>,ch0_ax,ch0_ay,ch0_az,ch0_gx,ch0_gy,ch0_gz,...,ch10_ax,ch10_ay,ch10_az,ch10_gx,ch10_gy,ch10_gz,ch10_mx,ch10_my,ch10_mz
+
+说明：
+- bt_api.py 已按行切分，传入 service_main.py 的 text 通常不包含末尾 \n。
+- [DATA] 是固定前缀。
+- [DATA] 后 CSV 字段总数必须是 72。
+- 字段 1：timestamp_ms，uint32 毫秒时间戳。
+- 字段 2：hand_type，只能是 left 或 right。
+- 字段 3：frame_seq，uint32，notify 成功后自增，溢出回绕到 0。
+- 字段 4-72：69 个有符号整数，都是原始未滤波 IMU raw 数据。
+- ch0-ch9 每通道 6 个整数：ax,ay,az,gx,gy,gz。
+- ch10 共 9 个整数：ax,ay,az,gx,gy,gz,mx,my,mz。
+
+【重要边界】
+- BLE 上行发送的是 raw 未滤波整数。
+- TCP 上行才是 filtered + gyro bias corrected 数据。
+- 不要改 ART-Pi2 固件协议。
+- 不要把 BLE payload 当成二进制解析。
+- 不要把 BLE payload 当成 float 解析。
+- 不要更改 GATT UUID。
+- 不要改 bt_api.py / bt_stack.py / bt_ipc.py / service_config.json，除非真机环境证明配置本身错误，并先说明原因。
+- 如需修改 service_main.py，请保持与 OpenSpec 契约一致。
+
+【需要完成的 OpenSpec 任务】
+文件：
+C:\Users\ideapad15s\Desktop\art_pi2_wifi_project\openspec\changes\add-rock-ble-consumer-contract\tasks.md
+
+待完成任务：
+- [ ] 3.1 ROCK consumer parses [DATA] prefix and 72-field frames per this contract.
+- [ ] 3.2 ROCK consumer maintains independent per-hand buffers and aligns by frame_seq.
+- [ ] 3.3 ROCK consumer applies timestamp fallback and linear interpolation per this contract.
+- [ ] 3.4 ROCK consumer joins-test against live ART-Pi2 firmware.
+
+【验收目标】
+请在 ROCK 端验证：
+
+1. BLE 连接
+- 能同时连接左手 ART-Pi2-IMU-L 和右手 ART-Pi2-IMU-R。
+- service_config.json 中设备名、MAC、UUID 与实际设备一致。
+- 断连后服务能自动重连或恢复接收。
+
+2. 帧解析
+- service_main.py 能正确识别 [DATA] 前缀。
+- 每帧字段数为 72。
+- hand_type 正确区分 left/right。
+- frame_seq 能按 uint32 处理。
+- 69 个 IMU 字段均解析为 int。
+- 非法帧会 warning 并丢弃，不影响后续接收。
+
+3. 左右手分流
+- hand_type=left 的帧进入左手 buffer。
+- hand_type=right 的帧进入右手 buffer。
+- 如果 BLE 来源和 hand_type 不一致，应打印 warning，但仍按 payload hand_type 分流。
+
+4. 帧号对齐
+- 左右手相同 frame_seq 的帧能配成 PairedSample。
+- 配对后可通过 fetch_pair IPC 取出。
+- 配对样本包含 left/right 的 timestamp_ms、frame_seq、imu。
+- fetch_pair 无数据时返回 pair: null。
+
+5. 丢帧与异常
+- 单帧缺失时能线性插值补齐。
+- 插值帧应标记 interpolated=True。
+- 重复 frame_seq 或严重乱序时启用 timestamp fallback。
+- timestamp fallback 不应卡死在只有一侧 buffer 有帧的情况。
+
+6. 真机联调
+- 用真实左右手 ART-Pi2 连续运行测试。
+- 观察 fetch_pair 输出是否稳定。
+- 记录丢帧、延迟、断连重连情况。
+- 给出是否满足 tasks.md 3.1-3.4 的结论。
+
+【建议测试命令】
+根据项目实际启动方式运行服务，例如：
+
+python -m bluetooth_service.service_main
+
+或在目录内直接运行：
+
+python service_main.py
+
+如果需要通过 IPC 调 fetch_pair，请先查看 bt_ipc.py / btctl.py 的现有调用方式，不要新增协议前先确认。
+
+【完成后请输出】
+1. 修改了哪些文件。
+2. 是否修改 service_main.py，如修改请给出 git diff。
+3. fetch_pair 的实际返回样例。
+4. 真机联调结果。
+5. 是否可以将 tasks.md 的 3.1-3.4 勾选完成。
+6. 如果不能完成，请明确阻塞原因：连接问题、UUID 问题、payload 问题、IPC 问题、还是硬件环境问题。
